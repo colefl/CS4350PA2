@@ -7,8 +7,8 @@ public class LSH {
     private final int bands, rows, k;
     private final List<Map<BitSet, List<Integer>>> tables = new ArrayList<>();
 
-    // Required constructor. Infers k from the signatures, which can undercount if
-    // every signature ends in zero bits; prefer the 4-argument constructor.
+    //Infers k from the signatures, which can undercount if
+    //every signature ends in zero bits; prefer the 4-argument constructor.
     public LSH(BitSet[] simHashMatrix, String[] docNames, int bands) {
         this(simHashMatrix, docNames, bands, inferK(simHashMatrix, bands));
     }
@@ -56,7 +56,7 @@ public class LSH {
         return out;
     }
 
-    // Statistics for the report: number of non-empty buckets in each table.
+    //number of non-empty buckets in each table.
     public int[] bucketCounts() {
         int[] c = new int[bands];
         for (int j = 0; j < bands; j++) c[j] = tables.get(j).size();

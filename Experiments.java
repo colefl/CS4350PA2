@@ -1,41 +1,32 @@
 import java.io.IOException;
 import java.util.*;
 
-/**
- * Experiment driver for Sections 4.1 and 4.2.
- * Uses only the public API from the assignment: SimHash(String, int), allDocs(),
- * exactAngular(String, String), approximateAngular(String, String), simHashMatrix(),
- * and LSH(BitSet[], String[], int), candidateList(String), reduceFP(String, ArrayList, double).
- *
- * Usage: java Experiments [embeddingsFile] [seedForPairsAndQueries]
- */
 public class Experiments {
+    static final String EMBEDDINGS_FILE = "CleanedEmbedding.csv";
+
     public static void main(String[] args) throws IOException {
-        //String file = args.length > 0 ? args[0] : "CleanedEmbeddings.csv";
-        String file = "CleanedEmbedding.csv";
-        //long seed = args.length > 1 ? Long.parseLong(args[1]) : 7L;
-        long seed = 1230540L;
+        String file = args.length > 0 ? args[0] : EMBEDDINGS_FILE;
+        long seed = args.length > 1 ? Long.parseLong(args[1]) : 7L;
         part41(file, seed);
         part42(file, seed);
     }
 
-    // ---------------------------------------------------------------- 4.1
     static void part41(String file, long seed) throws IOException {
         int[] ks = {128, 256, 512};
         double[] eps = {0.03, 0.05, 0.1};
-        // Bins by exact angular similarity. Check the histogram printed below and adjust.
+        //Bins by exact angular similarity. Check the histogram printed below and adjust.
         double[] edges = {0.0, 0.6, 0.8, 1.0001};
         String[] binNames = {"low [0,0.6)", "med [0.6,0.8)", "high [0.8,1]"};
         int trials = 5;      // independent sets of random hyperplanes
         int perBin = 4000;   // pairs kept per bin (fewer if the bin is small)
 
-        // Exact similarities do not depend on k, so any SimHash object can compute them.
+        //Exact similarities do not depend on k, so any SimHash object can compute them.
         SimHash base = new SimHash(file, 64);
         String[] names = base.allDocs();
         int n = names.length;
         System.out.println("# Documents: " + n);
 
-        // Stratified pair set: sample many random pairs, keep up to perBin per bin.
+        //sampling many random pairs
         Random rng = new Random(seed);
         List<String[]>[] pairs = new List[binNames.length];
         List<Double>[] exacts = new List[binNames.length];
@@ -90,9 +81,11 @@ public class Experiments {
             }
         }
 
-        // Pairs to read by hand: print names near a few target similarities.
+        //Pairs to read by hand
         System.out.println("\n== Pairs to inspect manually (exact similarity closest to target) ==");
         double[] targets = {0.95, 0.85, 0.75, 0.65, 0.55};
+        List<String[]> found = new ArrayList<>();
+        List<Double> foundTarget = new ArrayList<>(), foundExact = new ArrayList<>();
         for (double target : targets) {
             String bi = null, bj = null;
             double best = 9, bestE = 0;
@@ -102,8 +95,18 @@ public class Experiments {
                 double e = base.exactAngular(names[i], names[j]);
                 if (Math.abs(e - target) < best) { best = Math.abs(e - target); bi = names[i]; bj = names[j]; bestE = e; }
             }
-            if (bi != null)
-                System.out.printf("s~%.2f: %s  <->  %s  (exact %.4f)%n", target, bi, bj, bestE);
+            if (bi != null) { found.add(new String[]{bi, bj}); foundTarget.add(target); foundExact.add(bestE); }
+        }
+        //Approximate similarity of the same pairs at each k
+        SimHash[] shs = new SimHash[ks.length];
+        for (int x = 0; x < ks.length; x++) shs[x] = new SimHash(file, ks[x]);
+        for (int q = 0; q < found.size(); q++) {
+            String[] p = found.get(q);
+            StringBuilder sb = new StringBuilder(String.format("s~%.2f: %s  <->  %s  exact %.4f  | approx",
+                    foundTarget.get(q), p[0], p[1], foundExact.get(q)));
+            for (int x = 0; x < ks.length; x++)
+                sb.append(String.format("  k=%d: %.4f", ks[x], shs[x].approximateAngular(p[0], p[1])));
+            System.out.println(sb);
         }
     }
 
@@ -112,7 +115,6 @@ public class Experiments {
         return edges.length - 2;
     }
 
-    // ---------------------------------------------------------------- 4.2
     static void part42(String file, long seed) throws IOException {
         int k = 256;
         int[] bandChoices = {16, 32, 64};
@@ -126,7 +128,7 @@ public class Experiments {
         Map<String, Integer> idx = new HashMap<>();
         for (int i = 0; i < n; i++) idx.put(names[i], i);
 
-        // Queries: random sample of documents.
+        //random sample of documents.
         Random rng = new Random(seed + 1);
         List<Integer> all = new ArrayList<>();
         for (int i = 0; i < n; i++) all.add(i);
@@ -134,7 +136,7 @@ public class Experiments {
         String[] queries = new String[Math.min(numQueries, n)];
         for (int i = 0; i < queries.length; i++) queries[i] = names[all.get(i)];
 
-        // Ground truth: exact angular similarity of every query to every document.
+        //exact angular similarity of every query to every document.
         double[][] ex = new double[queries.length][n];
         for (int qi = 0; qi < queries.length; qi++)
             for (int j = 0; j < n; j++) ex[qi][j] = sh.exactAngular(queries[qi], names[j]);
@@ -145,7 +147,7 @@ public class Experiments {
 
         for (int b : bandChoices) {
             int r = k / b;
-            LSH lsh = new LSH(matrix, names, b);   // required 3-argument constructor
+            LSH lsh = new LSH(matrix, names, b);   //required 3-argument constructor
             double natural = Math.round(Math.pow(1.0 / b, 1.0 / r) * 1000) / 1000.0;
             List<Double> ss = new ArrayList<>();
             for (double s : fixedS) ss.add(s);

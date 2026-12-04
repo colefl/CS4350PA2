@@ -33,7 +33,8 @@ public class SimHash {
         d = vecs[0].length;
         for (int i = 0; i < n; i++) index.put(names[i], i);
 
-        Random rng = new Random(12345);       // fixed seed for reproducibility
+        Random rng = new Random(12345); //fixed seed for reproducibility. Can change to commented if want to show it working on different seeds
+        //Random rng = new Random();
         planes = new double[k][d];
         for (int i = 0; i < k; i++)
             for (int j = 0; j < d; j++)
@@ -53,7 +54,8 @@ public class SimHash {
         return b;
     }
 
-    public String[] allDocs()            { return names.clone(); }
+    public String[] allDocs()            
+    { return names.clone(); }
     public BitSet simHashSig(String doc) { return sigs[index.get(doc)]; }
     public BitSet[] simHashMatrix()      { return sigs; }
     public double[] documentVector(String doc) { return vecs[index.get(doc)]; }
@@ -63,14 +65,14 @@ public class SimHash {
         double[] a = documentVector(f1), b = documentVector(f2);
         double dot = 0, na = 0, nb = 0;
         for (int i = 0; i < d; i++) { dot += a[i]*b[i]; na += a[i]*a[i]; nb += b[i]*b[i]; }
-        double cos = dot / Math.sqrt(na * nb);        // safe even if not exactly unit
+        double cos = dot / Math.sqrt(na * nb); //safe even if not exactly unit
         cos = Math.max(-1.0, Math.min(1.0, cos));
         return 1.0 - Math.acos(cos) / Math.PI;
     }
 
     public double approximateAngular(String f1, String f2) {
         BitSet x = (BitSet) simHashSig(f1).clone();
-        x.xor(simHashSig(f2));                        // clone so stored sig isn't modified
+        x.xor(simHashSig(f2)); //clone so stored sig isn't modified
         return (k - x.cardinality()) / (double) k;
     }
 }
