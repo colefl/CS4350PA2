@@ -1,53 +1,76 @@
+import java.io.*;
+import java.util.*;
 
-import java.util.BitSet;
+public class SimHash {
+    private final int k, d;
+    private final String[] names;
+    private final double[][] vecs;
+    private final double[][] planes;          // k x d
+    private final BitSet[] sigs;
+    private final Map<String,Integer> index = new HashMap<>();
 
-public class SimHash{
-
-    public SimHash(String embeddingFile, int k){ //instancing
-        this.embeddingFile = embeddingFile;
+    public SimHash(String embeddingsFile, int k) throws IOException {
         this.k = k;
-    }
-    private String embeddingFile;
-    private int k;
+        List<String> nameList = new ArrayList<>();
+        List<double[]> vecList = new ArrayList<>();
 
-    //To return all documents in the collection
-    String[] allDocs(){
-        return null;
-    }
+        try (BufferedReader br = new BufferedReader(new FileReader(embeddingsFile))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty()) continue;
+                String[] parts = line.split(",");
+                nameList.add(parts[0].trim());
+                double[] v = new double[parts.length - 1];
+                for (int j = 1; j < parts.length; j++)
+                    v[j - 1] = Double.parseDouble(parts[j].trim());
+                vecList.add(v);
+            }
+        }
+        int n = nameList.size();
+        names = nameList.toArray(new String[0]);
+        vecs = vecList.toArray(new double[0][]);
+        d = vecs[0].length;
+        for (int i = 0; i < n; i++) index.put(names[i], i);
 
-    //to return the simhash signature of the document
-    BitSet simHashSigDoc(String docName){
-        return null;
-    }
+        Random rng = new Random(12345);       // fixed seed for reproducibility
+        planes = new double[k][d];
+        for (int i = 0; i < k; i++)
+            for (int j = 0; j < d; j++)
+                planes[i][j] = rng.nextGaussian();
 
-    //Returns the simhash matrix of the document collection
-    BitSet simHashMatrix(){
-        return null;
-    }
-
-    //Returns the original vector corresponding to the specified document
-    double documentVector(String docName){
-        return 0.0;
-    }
-
-    //Returns the size of the 
-    int SigSize(){
-        return 0;
-    }
-
-    //Returns the exact angular similarity between the original embedding vectors for file 1 and file 2
-    double exactAngular(String file1, String file2){
-        return 0.0;
+        sigs = new BitSet[n];
+        for (int i = 0; i < n; i++) sigs[i] = computeSig(vecs[i]);
     }
 
-    //Estimates the angular similarity between file1 and file2 using only their SimHash signatures. Part of your task is to
-    //determine how the SimHash signatures should be used to obtain this estimate.
-    double approximateAngular(String file1, String file2){
-        return 0.0;
+    private BitSet computeSig(double[] v) {
+        BitSet b = new BitSet(k);
+        for (int i = 0; i < k; i++) {
+            double dot = 0;
+            for (int j = 0; j < d; j++) dot += planes[i][j] * v[j];
+            if (dot >= 0) b.set(i);
+        }
+        return b;
     }
 
-    //Returns the simhash signature of a file
-    BitSet simHashSigFile(String fileName){
-        return null;
+    public String[] allDocs()            { return names.clone(); }
+    public BitSet simHashSig(String doc) { return sigs[index.get(doc)]; }
+    public BitSet[] simHashMatrix()      { return sigs; }
+    public double[] documentVector(String doc) { return vecs[index.get(doc)]; }
+    public int sigSize()                 { return k; }
+
+    public double exactAngular(String f1, String f2) {
+        double[] a = documentVector(f1), b = documentVector(f2);
+        double dot = 0, na = 0, nb = 0;
+        for (int i = 0; i < d; i++) { dot += a[i]*b[i]; na += a[i]*a[i]; nb += b[i]*b[i]; }
+        double cos = dot / Math.sqrt(na * nb);        // safe even if not exactly unit
+        cos = Math.max(-1.0, Math.min(1.0, cos));
+        return 1.0 - Math.acos(cos) / Math.PI;
+    }
+
+    public double approximateAngular(String f1, String f2) {
+        BitSet x = (BitSet) simHashSig(f1).clone();
+        x.xor(simHashSig(f2));                        // clone so stored sig isn't modified
+        return (k - x.cardinality()) / (double) k;
     }
 }
